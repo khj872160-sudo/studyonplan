@@ -347,7 +347,7 @@ def main(argv):
             if f.name not in keep:
                 f.unlink()
     shutil.rmtree(OUT_DIR, ignore_errors=True)
-    run.git("add", "posted_reels.json", *(["reels_media"] if MEDIA_DIR.exists() else []))
+    run.git("add", STATE_FILE.name, *(["reels_media"] if MEDIA_DIR.exists() else []))
     if subprocess.run(["git", "diff", "--cached", "--quiet"]).returncode != 0:
         run.git("commit", "-m", f"posted reel: {reel['id']}")
         run.git("push")
