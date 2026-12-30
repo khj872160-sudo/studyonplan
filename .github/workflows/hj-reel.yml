@@ -1,0 +1,62 @@
+name: hj-reel-post
+
+on:
+  schedule:
+    # 매일 한국시간 저녁 7시 (UTC 10:00)
+    - cron: "0 10 * * *"
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "test = 영상만 만들기(게시 안 함) / post = 실제 게시"
+        default: "test"
+        type: choice
+        options:
+          - test
+          - post
+
+permissions:
+  contents: write
+
+concurrency:
+  group: daily-post
+  cancel-in-progress: false
+
+jobs:
+  reel:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: 한글 글꼴·영상 도구 설치
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y fonts-noto-cjk ffmpeg
+
+      - name: 프로그램 설치
+        run: |
+          pip install playwright pillow edge-tts gTTS
+          python -m playwright install --with-deps chromium
+
+      - name: 실행
+        env:
+          IG_TOKEN: ${{ secrets.IG_TOKEN_2 }}
+          IG_USER_ID: ${{ secrets.IG_USER_ID_2 }}
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ github.event.inputs.mode }}" = "test" ]; then
+            python hj_reel.py --no-post
+          else
+            python hj_reel.py
+          fi
+
+      - name: 테스트 영상 보관 (테스트 때만)
+        if: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.mode == 'test' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: hj-reel-test-video
+          path: ${{ runner.temp }}/reel_out/*.mp4
+          retention-days: 3
